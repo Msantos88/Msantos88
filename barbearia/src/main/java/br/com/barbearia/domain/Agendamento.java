@@ -53,6 +53,8 @@ public class Agendamento {
 
     private LocalDateTime criadoEm;
     private LocalDateTime pagoEm;
+    /** Quando o atendimento foi concluído: a partir daí o cliente pode avaliar. */
+    private LocalDateTime concluidoEm;
 
     @Version
     private long versao;
@@ -103,17 +105,39 @@ public class Agendamento {
     }
 
     public void cancelar() {
-        if (status == StatusAgendamento.CONCLUIDO) {
+        if (status == StatusAgendamento.CONCLUIDO || status == StatusAgendamento.NAO_COMPARECEU) {
             throw new IllegalStateException("Agendamento já concluído não pode ser cancelado");
         }
         this.status = StatusAgendamento.CANCELADO;
     }
 
-    public void concluir() {
+    /** Reserva sem sinal (cliente não marcado e sinal padrão 0%): horário garantido na hora. */
+    public void confirmarSemSinal() {
+        if (valorSinal.signum() != 0 || status != StatusAgendamento.AGUARDANDO_PAGAMENTO) {
+            throw new IllegalStateException("Só reservas sem sinal são confirmadas sem pagamento");
+        }
+        this.status = StatusAgendamento.CONFIRMADO;
+    }
+
+    public void registrarFalta() {
+        if (status != StatusAgendamento.CONFIRMADO) {
+            throw new IllegalStateException("Só é possível registrar falta em agendamentos confirmados");
+        }
+        this.status = StatusAgendamento.NAO_COMPARECEU;
+    }
+
+    public int getPercentualSinal() {
+        return valorTotal.signum() == 0 ? 0
+                : valorSinal.multiply(java.math.BigDecimal.valueOf(100))
+                    .divide(valorTotal, 0, java.math.RoundingMode.HALF_UP).intValue();
+    }
+
+    public void concluir(LocalDateTime agora) {
         if (status != StatusAgendamento.CONFIRMADO) {
             throw new IllegalStateException("Só é possível concluir agendamentos confirmados");
         }
         this.status = StatusAgendamento.CONCLUIDO;
+        this.concluidoEm = agora;
     }
 
     public boolean isPendenteExpirado(LocalDateTime agora) {
@@ -142,4 +166,5 @@ public class Agendamento {
     public String getPixUrl() { return pixUrl; }
     public LocalDateTime getCriadoEm() { return criadoEm; }
     public LocalDateTime getPagoEm() { return pagoEm; }
+    public LocalDateTime getConcluidoEm() { return concluidoEm; }
 }

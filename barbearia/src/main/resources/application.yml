@@ -22,7 +22,8 @@ server:
 barbearia:
   nome: ${BARBEARIA_NOME:Barbearia}
   fuso-horario: America/Sao_Paulo
-  percentual-sinal: 50              # % do valor pago antecipadamente para garantir a reserva
+  # % do valor pago via PIX para garantir a reserva. 0 = sem sinal (só clientes marcados pagam)
+  percentual-sinal: ${PERCENTUAL_SINAL:0}
   minutos-para-pagar-sinal: 30      # tempo que o horário fica segurado aguardando o PIX
   intervalo-entre-horarios-minutos: 30
   antecedencia-minima-minutos: 60
@@ -31,6 +32,12 @@ barbearia:
   fechamento: "19:00"
   dias-de-funcionamento: [TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY]
   verificacao-pendentes-ms: 60000
+  perfil:
+    endereco: ${BARBEARIA_ENDERECO:}
+    whatsapp: ${BARBEARIA_WHATSAPP:}          # só números com DDD, ex.: 11912345678
+    instagram: ${BARBEARIA_INSTAGRAM:}        # sem @
+    google-place-id: ${GOOGLE_PLACE_ID:}      # liga o botão "Avaliar no Google" (gratuito)
+    dias-para-avaliar: 30                     # prazo para o cliente avaliar depois do atendimento
   admin:
     usuario: ${ADMIN_USUARIO:admin}
     senha: ${ADMIN_SENHA:}            # vazio = senha aleatória exibida no log ao iniciar
@@ -49,3 +56,10 @@ pagamento:
     access-token: ${MERCADOPAGO_ACCESS_TOKEN:}
     webhook-secret: ${MERCADOPAGO_WEBHOOK_SECRET:}
     notification-url: ${MERCADOPAGO_NOTIFICATION_URL:}
+
+google:
+  places:
+    # Opcional. Com a chave, o site mostra a nota do Google (Places API, paga por uso).
+    api-key: ${GOOGLE_PLACES_API_KEY:}
+    limite-diario: ${GOOGLE_PLACES_LIMITE_DIARIO:30}   # 30/dia fica dentro da cota gratuita mensal
+    incluir-comentarios: ${GOOGLE_PLACES_COMENTARIOS:false}

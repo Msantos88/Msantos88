@@ -4,12 +4,14 @@ import br.com.barbearia.adapters.payment.SimuladorGateway;
 import br.com.barbearia.adapters.web.Dtos.AgendamentoDto;
 import br.com.barbearia.adapters.web.Dtos.BarbeiroDto;
 import br.com.barbearia.adapters.web.Dtos.InfoDto;
+import br.com.barbearia.adapters.web.Dtos.PerfilDto;
 import br.com.barbearia.adapters.web.Dtos.NovoAgendamentoRequest;
 import br.com.barbearia.adapters.web.Dtos.ServicoDto;
 import br.com.barbearia.application.AgendamentoService;
 import br.com.barbearia.application.AgendamentoService.NovoAgendamento;
 import br.com.barbearia.application.BarbeariaProperties;
 import br.com.barbearia.application.BarbeiroRepository;
+import br.com.barbearia.application.PerfilProperties;
 import br.com.barbearia.application.ServicoRepository;
 import br.com.barbearia.domain.PoliticaDeSinal;
 import jakarta.validation.Valid;
@@ -40,9 +42,12 @@ class PublicoController {
     private final PoliticaDeSinal politica;
     private final boolean simulado;
     private final java.time.ZoneId fuso;
+    private final PerfilProperties perfil;
 
     PublicoController(AgendamentoService service, ServicoRepository servicos, BarbeiroRepository barbeiros,
-                      BarbeariaProperties props, java.util.Optional<SimuladorGateway> simulador) {
+                      BarbeariaProperties props, PerfilProperties perfil,
+                      java.util.Optional<SimuladorGateway> simulador) {
+        this.perfil = perfil;
         this.service = service;
         this.servicos = servicos;
         this.barbeiros = barbeiros;
@@ -55,7 +60,7 @@ class PublicoController {
     @GetMapping("/info")
     InfoDto info() {
         return new InfoDto(props.nome(), props.percentualSinal(), props.minutosParaPagarSinal(),
-                props.diasMaximosParaAgendar(), props.diasDeFuncionamento(), simulado);
+                props.diasMaximosParaAgendar(), props.diasDeFuncionamento(), simulado, PerfilDto.de(perfil));
     }
 
     @GetMapping("/servicos")

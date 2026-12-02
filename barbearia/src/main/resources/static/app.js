@@ -5,7 +5,8 @@ const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', curren
 const DIAS_SEMANA = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 const ROTULO_DIA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
-const estado = { info: null, servico: null, barbeiro: null, data: null, horario: null, agendamento: null };
+const estado = { info: null, servico: null, barbeiro: null, data: null, horario: null, agendamento: null,
+  reputacaoCarregada: false, notaEscolhida: 0 };
 let timerPolling = null;
 let timerContador = null;
 
@@ -36,6 +37,7 @@ function irPara(passo) {
     li.classList.toggle('ativo', i === passo);
     li.classList.toggle('feito', i < passo);
   }
+  $('#sobre').hidden = passo !== 1 || !estado.reputacaoCarregada;
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -153,12 +155,18 @@ function prepararEtapa3() {
     ['Barbeiro', estado.barbeiro.nome],
     ['Quando', formatarDataHora(inicio)],
     ['Valor total', brl(estado.servico.preco)],
-    [`Sinal (${estado.info.percentualSinal}%)`, brl(estado.servico.sinal), true],
+    ...(semSinal() ? [] : [[`Sinal (${estado.info.percentualSinal}%)`, brl(estado.servico.sinal), true]]),
   ]));
+  $('#aviso-sem-sinal').hidden = !semSinal();
+  $('#aviso-sinal').hidden = semSinal();
+  $('#btn-reservar').textContent = textoBotaoReservar();
   $('#valor-sinal-form').textContent = brl(estado.servico.sinal);
   $('#valor-restante-form').textContent = brl(estado.servico.preco - estado.servico.sinal);
   $('#minutos-pagar').textContent = estado.info.minutosParaPagarSinal;
 }
+
+const semSinal = () => estado.info.percentualSinal === 0;
+const textoBotaoReservar = () => (semSinal() ? 'Confirmar agendamento' : 'Reservar e pagar sinal');
 
 async function reservar(ev) {
   ev.preventDefault();
@@ -167,7 +175,7 @@ async function reservar(ev) {
   const dados = Object.fromEntries(new FormData(form));
   const botao = $('#btn-reservar');
   botao.disabled = true;
-  botao.textContent = 'Gerando PIX…';
+  botao.textContent = semSinal() ? 'Reservando…' : 'Gerando PIX…';
   try {
     const ag = await api('/agendamentos', {
       method: 'POST',
@@ -184,7 +192,7 @@ async function reservar(ev) {
     mostrarErro(e.message);
   } finally {
     botao.disabled = false;
-    botao.textContent = 'Reservar e pagar sinal';
+    botao.textContent = textoBotaoReservar();
   }
 }
 
@@ -195,7 +203,7 @@ function exibirAgendamento(ag) {
   irPara(4);
   $('#pagamento-pendente').hidden = ag.status !== 'AGUARDANDO_PAGAMENTO';
   $('#pagamento-ok').hidden = !['CONFIRMADO', 'CONCLUIDO'].includes(ag.status);
-  $('#pagamento-falhou').hidden = !['EXPIRADO', 'CANCELADO', 'REEMBOLSO_PENDENTE'].includes(ag.status);
+  $('#pagamento-falhou').hidden = !['EXPIRADO', 'CANCELADO', 'REEMBOLSO_PENDENTE', 'NAO_COMPARECEU'].includes(ag.status);
 
   const linhas = [
     ['Serviço', ag.servico],
@@ -205,7 +213,13 @@ function exibirAgendamento(ag) {
   ];
 
   if (ag.status === 'AGUARDANDO_PAGAMENTO') {
-    $('#resumo-pagamento').replaceChildren(resumo([...linhas, ['Sinal a pagar agora', brl(ag.valorSinal), true]]));
+    $('#resumo-pagamento').replaceChildren(resumo([...linhas,
+      [`Sinal a pagar agora (${ag.percentualSinal}%)`, brl(ag.valorSinal), true]]));
+    const exigidoDoCliente = ag.percentualSinal > estado.info.percentualSinal;
+    $('#aviso-sinal-cliente').hidden = !exigidoDoCliente;
+    $('#aviso-sinal-cliente').textContent = exigidoDoCliente
+      ? `Por causa de uma falta anterior, a barbearia pede sinal de ${ag.percentualSinal}% para garantir este horário.`
+      : '';
     const pix = ag.pix || {};
     $('#pix-codigo').value = pix.copiaECola || '';
     $('#pix-qr').hidden = !pix.qrCodeBase64;
@@ -223,14 +237,23 @@ function exibirAgendamento(ag) {
   if (['CONFIRMADO', 'CONCLUIDO'].includes(ag.status)) {
     $('#resumo-ok').replaceChildren(resumo([
       ...linhas,
-      ['Sinal pago', brl(ag.valorSinal)],
+      ...(Number(ag.valorSinal) > 0 ? [['Sinal pago', brl(ag.valorSinal)]] : []),
       ['Pagar na barbearia', brl(ag.valorRestante), true],
     ]));
     $('#link-agendamento').value = location.href;
+    const concluido = ag.status === 'CONCLUIDO';
+    $('#pagamento-ok h2').textContent = concluido ? 'Atendimento concluído' : 'Horário garantido!';
+    $('#texto-link').hidden = concluido;
+    $('#link-agendamento').hidden = concluido;
+    if (concluido) carregarAvaliacao(ag.id);
   }
   if (ag.status === 'CANCELADO') {
     $('#falha-titulo').textContent = 'Agendamento cancelado';
     $('#falha-texto').textContent = 'Este agendamento foi cancelado. Em caso de dúvida, fale com a barbearia.';
+  }
+  if (ag.status === 'NAO_COMPARECEU') {
+    $('#falha-titulo').textContent = 'Você não compareceu';
+    $('#falha-texto').textContent = 'A barbearia registrou falta neste horário. Em caso de dúvida, fale com a barbearia.';
   }
   if (ag.status === 'REEMBOLSO_PENDENTE') {
     $('#falha-titulo').textContent = 'Pagamento recebido após o prazo';
@@ -287,6 +310,147 @@ async function simularPagamento() {
   }
 }
 
+// ---------------------------------------------------------------- avaliações
+
+const fmtNota = (n) => Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const estrelasTexto = (n) => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+function itemAvaliacao(a) {
+  const quando = a.data ? new Date(a.data + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }) : '';
+  const li = el('li', {},
+    el('div', { class: 'cab' },
+      el('span', { class: 'estrelas-fixas', 'aria-label': `${a.nota} de 5 estrelas` }, estrelasTexto(a.nota)),
+      el('b', {}, a.cliente), el('small', {}, [a.barbeiro ? 'com ' + a.barbeiro : '', quando].filter(Boolean).join(' · '))));
+  if (a.comentario) li.append(el('p', {}, a.comentario));
+  if (a.resposta) li.append(el('p', { class: 'resposta' }, el('b', {}, 'Resposta da barbearia: '), a.resposta));
+  return li;
+}
+
+function itemGoogle(a) {
+  const autor = a.urlAutor ? el('a', { href: a.urlAutor, target: '_blank', rel: 'noopener' }, a.autor) : el('b', {}, a.autor);
+  const li = el('li', {},
+    el('div', { class: 'cab' },
+      el('span', { class: 'estrelas-fixas', 'aria-label': `${a.nota} de 5 estrelas` }, estrelasTexto(a.nota)),
+      autor, el('small', {}, a.quando || '')));
+  if (a.texto) li.append(el('p', {}, a.texto));
+  return li;
+}
+
+async function carregarReputacao() {
+  const p = estado.info.perfil || {};
+  if (p.endereco || p.whatsapp || p.instagram) {
+    $('#onde').hidden = false;
+    $('#endereco').textContent = p.endereco || '';
+    if (p.linkGoogleMaps || p.endereco) {
+      $('#link-mapa').href = p.linkGoogleMaps ||
+        'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.endereco);
+      $('#link-mapa').hidden = false;
+    }
+    if (p.whatsapp) {
+      $('#link-whatsapp').href = 'https://wa.me/55' + p.whatsapp.replace(/\D/g, '').replace(/^55/, '');
+      $('#link-whatsapp').hidden = false;
+    }
+    if (p.instagram) {
+      $('#link-instagram').href = 'https://instagram.com/' + encodeURIComponent(p.instagram.replace(/^@/, ''));
+      $('#link-instagram').hidden = false;
+    }
+  }
+
+  let r;
+  try { r = await api('/reputacao'); } catch (_) { return; }
+  const c = r.clientes;
+  if (c.total > 0) {
+    $('#nota-clientes').hidden = false;
+    $('#media-clientes').textContent = fmtNota(c.media);
+    $('#estrelas-clientes').textContent = estrelasTexto(c.media);
+    $('#total-clientes').textContent = plural(c.total, 'avaliação de cliente', 'avaliações de clientes');
+    $('#lista-avaliacoes').replaceChildren(...c.avaliacoes.map(itemAvaliacao));
+  }
+  const topo = [];
+  if (c.total > 0) topo.push(`★ ${fmtNota(c.media)} · ${plural(c.total, 'avaliação', 'avaliações')}`);
+  if (r.google) {
+    $('#nota-google').hidden = false;
+    if (r.google.urlGoogleMaps) $('#nota-google').href = r.google.urlGoogleMaps;
+    $('#media-google').textContent = fmtNota(r.google.nota);
+    $('#estrelas-google').textContent = estrelasTexto(r.google.nota);
+    $('#total-google').textContent = plural(r.google.totalAvaliacoes, 'avaliação no Google', 'avaliações no Google');
+    if (r.google.avaliacoes && r.google.avaliacoes.length) {
+      $('#bloco-google').hidden = false;
+      $('#lista-google').replaceChildren(...r.google.avaliacoes.map(itemGoogle));
+    }
+    topo.push(`Google ★ ${fmtNota(r.google.nota)} (${r.google.totalAvaliacoes})`);
+  }
+  $('#sem-avaliacoes').hidden = c.total > 0 || !!r.google;
+  if (r.linkAvaliarNoGoogle) {
+    $('#link-avaliar-google').href = r.linkAvaliarNoGoogle;
+    $('#link-avaliar-google').hidden = false;
+  }
+  if (topo.length) {
+    $('#reputacao-topo').textContent = topo.join('   ·   ');
+    $('#reputacao-topo').hidden = false;
+  }
+  estado.reputacaoCarregada = true;
+  $('#sobre').hidden = $('#etapa-1').hidden;
+}
+
+function montarEstrelas() {
+  const box = $('#estrelas');
+  const botoes = [1, 2, 3, 4, 5].map((n) => {
+    const b = el('button', { type: 'button', class: 'estrela', role: 'radio', 'aria-checked': 'false',
+      'aria-label': plural(n, 'estrela', 'estrelas') }, '★');
+    b.addEventListener('click', () => {
+      estado.notaEscolhida = n;
+      botoes.forEach((x, i) => {
+        x.classList.toggle('acesa', i < n);
+        x.setAttribute('aria-checked', String(i + 1 === n));
+      });
+      $('#btn-avaliar').disabled = false;
+    });
+    return b;
+  });
+  box.replaceChildren(...botoes);
+}
+
+function mostrarAvaliado(nota) {
+  $('#avaliar').hidden = true;
+  $('#avaliado').hidden = false;
+  $('#nota-dada').textContent = estrelasTexto(nota);
+  const link = (estado.info.perfil || {}).linkAvaliarNoGoogle;
+  if (link) $('#btn-google-avaliar').href = link;
+  $('#convite-google').hidden = !link || nota < 4;
+  $('#btn-google-avaliar').hidden = !link || nota < 4;
+}
+
+async function carregarAvaliacao(id) {
+  try {
+    const s = await api(`/agendamentos/${encodeURIComponent(id)}/avaliacao`);
+    if (s.avaliacao) {
+      mostrarAvaliado(s.avaliacao.nota);
+    } else if (s.podeAvaliar) {
+      montarEstrelas();
+      $('#avaliar').hidden = false;
+    }
+  } catch (_) { /* sem avaliação: segue normalmente */ }
+}
+
+async function enviarAvaliacao(ev) {
+  ev.preventDefault();
+  if (!estado.notaEscolhida) return;
+  const botao = $('#btn-avaliar');
+  botao.disabled = true;
+  try {
+    const comentario = new FormData(ev.target).get('comentario');
+    const a = await api(`/agendamentos/${estado.agendamento.id}/avaliacao`, {
+      method: 'POST', body: JSON.stringify({ nota: estado.notaEscolhida, comentario }),
+    });
+    mostrarAvaliado(a.nota);
+  } catch (e) {
+    mostrarErro(e.message);
+    botao.disabled = false;
+  }
+}
+
 // ---------------------------------------------------------------- início
 
 async function iniciar() {
@@ -295,6 +459,8 @@ async function iniciar() {
     document.title = `Agendamento | ${estado.info.nome}`;
     $('#nome-barbearia').textContent = estado.info.nome;
     $('#pct-sinal').textContent = estado.info.percentualSinal + '%';
+    $('#sub-sinal').hidden = semSinal();
+    $('#sub-sem-sinal').hidden = !semSinal();
 
     $('#ir-2').addEventListener('click', () => { montarDias(); $('#lista-horarios').replaceChildren(el('p', { class: 'vazio' }, 'Selecione um dia.')); irPara(2); });
     $('#ir-3').addEventListener('click', () => { prepararEtapa3(); irPara(3); });
@@ -303,12 +469,15 @@ async function iniciar() {
     $('#form-cliente').addEventListener('submit', reservar);
     $('#btn-copiar').addEventListener('click', copiarPix);
     $('#btn-simular').addEventListener('click', simularPagamento);
+    $('#form-avaliacao').addEventListener('submit', enviarAvaliacao);
+    const reputacao = carregarReputacao();
 
     const id = new URLSearchParams(location.search).get('agendamento');
     if (id) {
       exibirAgendamento(await api('/agendamentos/' + encodeURIComponent(id)));
     }
     await carregarEtapa1();
+    await reputacao;
   } catch (e) {
     mostrarErro(e.message);
   }

@@ -1,13 +1,14 @@
-# Barbearia: agendamento com sinal de 50% via PIX
+# Barbearia: agendamento com sinal via PIX para quem faltou
 
 Site responsivo (funciona como app no celular, com opção "Adicionar à tela inicial") onde o cliente:
 
 1. escolhe o **serviço** e o **barbeiro**;
 2. escolhe o **dia** e um **horário livre**;
 3. informa nome, telefone e e-mail;
-4. **paga 50% do valor via PIX** para garantir a reserva. O restante é pago na barbearia.
+4. confirma o horário na hora. Clientes marcados pela barbearia (ex.: faltaram) **pagam um sinal via PIX** para
+   garantir a reserva, e o restante é pago na barbearia. O sinal também pode valer para todos (`PERCENTUAL_SINAL`).
 
-O horário fica **segurado por 30 minutos** aguardando o PIX. Se o pagamento não chegar nesse prazo, a reserva
+Quando há sinal, o horário fica **segurado por 30 minutos** aguardando o PIX. Se o pagamento não chegar nesse prazo, a reserva
 expira e o horário volta a ficar disponível. A confirmação aparece sozinha na tela assim que o PIX é pago.
 
 A barbearia tem um painel (`/admin.html`) com a agenda do dia, os sinais recebidos, o valor a receber no
@@ -84,6 +85,43 @@ horário de abertura e fechamento, dias de funcionamento, intervalo da grade, an
 dias à frente é possível agendar. Os serviços, preços e barbeiros iniciais estão em
 `src/main/resources/db/migration/V1__estrutura_inicial.sql`. Para mudanças depois de entrar em produção,
 crie uma nova migração (`V2__...sql`).
+
+## Avaliações e nota do Google
+
+**Avaliações dos clientes.** Depois que a barbearia marca um atendimento como concluído, o painel mostra o botão
+**Pedir avaliação**, que abre o WhatsApp do cliente com o link do agendamento. Nesse link o cliente dá de 1 a 5
+estrelas e um comentário. Só quem foi atendido avalia (o link do agendamento é secreto), uma vez por atendimento e
+até 30 dias depois. O site mostra a média, as últimas avaliações (com primeiro nome e inicial, nunca o nome completo)
+e as respostas da barbearia. No painel dá para responder e ocultar uma avaliação ofensiva.
+
+**Google.** Com `GOOGLE_PLACE_ID` configurado, o site ganha o botão **Avaliar no Google** (gratuito) e o link do mapa.
+Quem dá 4 ou 5 estrelas aqui é convidado a avaliar também no Google. Opcionalmente, com `GOOGLE_PLACES_API_KEY`, o site
+mostra a nota do Google ao lado da nota dos clientes:
+
+- Crie a chave no Google Cloud com a **Places API (New)** ativada e restrinja a chave a essa API.
+- A consulta de nota é cobrada por uso (cerca de 1.000 grátis por mês na faixa usada). `GOOGLE_PLACES_LIMITE_DIARIO`
+  (padrão 30) garante que o site nunca passe disso: atingido o limite, a nota do Google some até o dia seguinte.
+- `GOOGLE_PLACES_COMENTARIOS=true` mostra também até 5 comentários do Google (faixa mais cara).
+- Os termos do Google não permitem guardar a nota no banco nem misturá-la com a nota própria: ela é consultada a cada
+  visita e exibida separada, com a atribuição do Google.
+
+| Site | Avaliar | Painel |
+|---|---|---|
+| ![](docs/7-avaliacoes.png) | ![](docs/8-avaliar.png) | ![](docs/9-admin-avaliacoes.png) |
+
+## Sinal obrigatório para quem faltou
+
+`PERCENTUAL_SINAL` define o sinal padrão via PIX. O padrão é `0`: quem não está marcado agenda sem PIX, a reserva
+é confirmada na hora e o cliente paga tudo na barbearia. Use, por exemplo, `50` para cobrar sinal de todos.
+
+No painel, o botão **Não veio** registra a falta e pergunta o percentual que esse cliente passa a pagar nas próximas
+reservas (ex.: 50% ou 100%). Também dá para marcar um cliente pelo telefone na seção **Clientes com sinal obrigatório**,
+e remover a marcação depois. O cliente é reconhecido pelo telefone (com ou sem 55 e formatação) ou pelo e-mail.
+Vale sempre o maior entre o sinal padrão e o do cliente, e a tela do PIX explica ao cliente o motivo.
+
+| Cliente marcado | Painel |
+|---|---|
+| ![](docs/10-sinal-cliente-marcado.png) | ![](docs/11-admin-clientes-marcados.png) |
 
 ## Como o pagamento é garantido
 

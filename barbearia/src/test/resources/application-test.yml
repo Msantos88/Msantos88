@@ -2,6 +2,7 @@ spring:
   datasource:
     url: jdbc:h2:mem:barbearia-${random.uuid};MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
 barbearia:
+  percentual-sinal: 50              # os testes do fluxo com PIX usam sinal de 50% para todos
   verificacao-pendentes-ms: 999999999
   admin:
     usuario: admin

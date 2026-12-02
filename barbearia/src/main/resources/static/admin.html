@@ -31,6 +31,29 @@
     </table>
   </div>
   <p id="vazio" class="vazio" hidden>Nenhum agendamento neste dia.</p>
+
+  <section class="painel-avaliacoes">
+    <h2>Clientes com sinal obrigatório</h2>
+    <p class="aviso">Esses clientes precisam pagar o sinal indicado via PIX para reservar. Use <b>Não veio</b> na agenda
+      para registrar uma falta e já marcar o cliente, ou adicione aqui pelo telefone.</p>
+    <ul class="lista-avaliacoes" id="lista-marcados"></ul>
+    <p id="sem-marcados" class="vazio" hidden>Nenhum cliente marcado.</p>
+    <form id="form-marcar" class="form-marcar">
+      <label>Nome<input name="nome" required maxlength="100"></label>
+      <label>Telefone<input name="telefone" required inputmode="tel" placeholder="(11) 91234-5678"></label>
+      <label>Sinal (%)<input name="percentualSinal" type="number" min="1" max="100" value="50" required></label>
+      <label>Motivo<input name="motivo" maxlength="255" placeholder="Ex.: faltou sem avisar"></label>
+      <button class="btn" type="submit">Marcar cliente</button>
+    </form>
+  </section>
+
+  <section class="painel-avaliacoes">
+    <h2>Avaliações dos clientes</h2>
+    <p class="aviso">Depois de concluir um atendimento, use <b>Pedir avaliação</b> para mandar o link pelo WhatsApp.
+      Só quem foi atendido consegue avaliar, uma vez por atendimento.</p>
+    <p id="sem-avaliacoes" class="vazio" hidden>Nenhuma avaliação ainda.</p>
+    <ul class="lista-avaliacoes" id="lista-avaliacoes"></ul>
+  </section>
 </main>
 <footer class="rodape"><a href="./">Página de agendamento</a></footer>
 <script src="admin.js"></script>
