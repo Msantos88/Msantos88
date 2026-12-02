@@ -12,6 +12,7 @@
 <header class="topo">
   <div class="marca"><span class="poste" aria-hidden="true"></span><h1 id="nome-barbearia">Barbearia</h1></div>
   <p class="sub">Agende seu horário. Garanta com <strong id="pct-sinal">50%</strong> de sinal via PIX.</p>
+  <a href="#avaliacoes" id="reputacao-topo" class="reputacao-topo" hidden></a>
 </header>
 
 <main class="container">
@@ -86,8 +87,26 @@
       <div class="icone" aria-hidden="true">✓</div>
       <h2>Horário garantido!</h2>
       <div class="resumo" id="resumo-ok"></div>
-      <p>Guarde este link para consultar seu agendamento:</p>
+      <p id="texto-link">Guarde este link para consultar seu agendamento:</p>
       <input id="link-agendamento" readonly>
+
+      <!-- Avaliação: só aparece depois que a barbearia marca o atendimento como concluído -->
+      <div id="avaliar" class="avaliar" hidden>
+        <h2>Como foi o atendimento?</h2>
+        <form id="form-avaliacao" novalidate>
+          <div class="estrelas" role="radiogroup" aria-label="Nota de 1 a 5 estrelas" id="estrelas"></div>
+          <label>Conte como foi (opcional)
+            <textarea name="comentario" rows="3" maxlength="1000" class="texto-livre"></textarea>
+          </label>
+          <div class="acoes"><button type="submit" class="btn" id="btn-avaliar" disabled>Enviar avaliação</button></div>
+        </form>
+      </div>
+      <div id="avaliado" class="avaliar" hidden>
+        <h2>Obrigado pela avaliação!</h2>
+        <p class="estrelas-fixas" id="nota-dada"></p>
+        <p id="convite-google" hidden>Ajude a barbearia também no Google, leva 1 minuto:</p>
+        <a id="btn-google-avaliar" class="btn" target="_blank" rel="noopener" hidden>Avaliar no Google</a>
+      </div>
     </div>
 
     <div id="pagamento-falhou" hidden class="status falha">
@@ -95,6 +114,40 @@
       <h2 id="falha-titulo">Reserva expirada</h2>
       <p id="falha-texto">O prazo para pagar o sinal terminou e o horário foi liberado.</p>
       <a href="./" class="btn">Fazer novo agendamento</a>
+    </div>
+  </section>
+
+  <!-- Reputação e perfil: visível na tela inicial -->
+  <section id="sobre" class="sobre" hidden>
+    <h2 id="avaliacoes">Avaliações</h2>
+    <div class="notas">
+      <div class="nota-bloco" id="nota-clientes" hidden>
+        <b id="media-clientes"></b>
+        <span class="estrelas-fixas" id="estrelas-clientes"></span>
+        <small id="total-clientes"></small>
+      </div>
+      <a class="nota-bloco google" id="nota-google" target="_blank" rel="noopener" hidden>
+        <b id="media-google"></b>
+        <span class="estrelas-fixas" id="estrelas-google"></span>
+        <small id="total-google"></small>
+      </a>
+    </div>
+    <p class="vazio" id="sem-avaliacoes" hidden>Ainda não há avaliações de clientes por aqui.</p>
+    <ul class="lista-avaliacoes" id="lista-avaliacoes"></ul>
+    <div id="bloco-google" hidden>
+      <h3 class="atribuicao">Avaliações do Google</h3>
+      <ul class="lista-avaliacoes" id="lista-google"></ul>
+    </div>
+    <a id="link-avaliar-google" class="btn sec" target="_blank" rel="noopener" hidden>Avaliar no Google</a>
+
+    <div id="onde" hidden>
+      <h2>Onde estamos</h2>
+      <p id="endereco"></p>
+      <div class="chips">
+        <a id="link-mapa" class="chip" target="_blank" rel="noopener" hidden>Ver no mapa</a>
+        <a id="link-whatsapp" class="chip" target="_blank" rel="noopener" hidden>WhatsApp</a>
+        <a id="link-instagram" class="chip" target="_blank" rel="noopener" hidden>Instagram</a>
+      </div>
     </div>
   </section>
 </main>

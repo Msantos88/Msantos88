@@ -31,6 +31,12 @@ barbearia:
   fechamento: "19:00"
   dias-de-funcionamento: [TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY]
   verificacao-pendentes-ms: 60000
+  perfil:
+    endereco: ${BARBEARIA_ENDERECO:}
+    whatsapp: ${BARBEARIA_WHATSAPP:}          # só números com DDD, ex.: 11912345678
+    instagram: ${BARBEARIA_INSTAGRAM:}        # sem @
+    google-place-id: ${GOOGLE_PLACE_ID:}      # liga o botão "Avaliar no Google" (gratuito)
+    dias-para-avaliar: 30                     # prazo para o cliente avaliar depois do atendimento
   admin:
     usuario: ${ADMIN_USUARIO:admin}
     senha: ${ADMIN_SENHA:}            # vazio = senha aleatória exibida no log ao iniciar
@@ -49,3 +55,10 @@ pagamento:
     access-token: ${MERCADOPAGO_ACCESS_TOKEN:}
     webhook-secret: ${MERCADOPAGO_WEBHOOK_SECRET:}
     notification-url: ${MERCADOPAGO_NOTIFICATION_URL:}
+
+google:
+  places:
+    # Opcional. Com a chave, o site mostra a nota do Google (Places API, paga por uso).
+    api-key: ${GOOGLE_PLACES_API_KEY:}
+    limite-diario: ${GOOGLE_PLACES_LIMITE_DIARIO:30}   # 30/dia fica dentro da cota gratuita mensal
+    incluir-comentarios: ${GOOGLE_PLACES_COMENTARIOS:false}

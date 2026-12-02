@@ -85,6 +85,29 @@ dias à frente é possível agendar. Os serviços, preços e barbeiros iniciais 
 `src/main/resources/db/migration/V1__estrutura_inicial.sql`. Para mudanças depois de entrar em produção,
 crie uma nova migração (`V2__...sql`).
 
+## Avaliações e nota do Google
+
+**Avaliações dos clientes.** Depois que a barbearia marca um atendimento como concluído, o painel mostra o botão
+**Pedir avaliação**, que abre o WhatsApp do cliente com o link do agendamento. Nesse link o cliente dá de 1 a 5
+estrelas e um comentário. Só quem foi atendido avalia (o link do agendamento é secreto), uma vez por atendimento e
+até 30 dias depois. O site mostra a média, as últimas avaliações (com primeiro nome e inicial, nunca o nome completo)
+e as respostas da barbearia. No painel dá para responder e ocultar uma avaliação ofensiva.
+
+**Google.** Com `GOOGLE_PLACE_ID` configurado, o site ganha o botão **Avaliar no Google** (gratuito) e o link do mapa.
+Quem dá 4 ou 5 estrelas aqui é convidado a avaliar também no Google. Opcionalmente, com `GOOGLE_PLACES_API_KEY`, o site
+mostra a nota do Google ao lado da nota dos clientes:
+
+- Crie a chave no Google Cloud com a **Places API (New)** ativada e restrinja a chave a essa API.
+- A consulta de nota é cobrada por uso (cerca de 1.000 grátis por mês na faixa usada). `GOOGLE_PLACES_LIMITE_DIARIO`
+  (padrão 30) garante que o site nunca passe disso: atingido o limite, a nota do Google some até o dia seguinte.
+- `GOOGLE_PLACES_COMENTARIOS=true` mostra também até 5 comentários do Google (faixa mais cara).
+- Os termos do Google não permitem guardar a nota no banco nem misturá-la com a nota própria: ela é consultada a cada
+  visita e exibida separada, com a atribuição do Google.
+
+| Site | Avaliar | Painel |
+|---|---|---|
+| ![](docs/7-avaliacoes.png) | ![](docs/8-avaliar.png) | ![](docs/9-admin-avaliacoes.png) |
+
 ## Como o pagamento é garantido
 
 - **Sem horário duplicado:** a reserva trava o barbeiro no banco (`SELECT ... FOR UPDATE`) antes de verificar

@@ -53,6 +53,8 @@ public class Agendamento {
 
     private LocalDateTime criadoEm;
     private LocalDateTime pagoEm;
+    /** Quando o atendimento foi concluído: a partir daí o cliente pode avaliar. */
+    private LocalDateTime concluidoEm;
 
     @Version
     private long versao;
@@ -109,11 +111,12 @@ public class Agendamento {
         this.status = StatusAgendamento.CANCELADO;
     }
 
-    public void concluir() {
+    public void concluir(LocalDateTime agora) {
         if (status != StatusAgendamento.CONFIRMADO) {
             throw new IllegalStateException("Só é possível concluir agendamentos confirmados");
         }
         this.status = StatusAgendamento.CONCLUIDO;
+        this.concluidoEm = agora;
     }
 
     public boolean isPendenteExpirado(LocalDateTime agora) {
@@ -142,4 +145,5 @@ public class Agendamento {
     public String getPixUrl() { return pixUrl; }
     public LocalDateTime getCriadoEm() { return criadoEm; }
     public LocalDateTime getPagoEm() { return pagoEm; }
+    public LocalDateTime getConcluidoEm() { return concluidoEm; }
 }

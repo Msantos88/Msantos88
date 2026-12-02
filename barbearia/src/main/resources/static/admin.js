@@ -73,6 +73,9 @@ async function carregar() {
       if (a.status === 'CONFIRMADO') {
         acoes.append(botao('Concluir', () => acao(a.id, 'concluir', `Marcar atendimento de ${a.clienteNome} como concluído?`)));
       }
+      if (a.status === 'CONCLUIDO') {
+        acoes.append(pedirAvaliacao(a));
+      }
       if (['CONFIRMADO', 'AGUARDANDO_PAGAMENTO'].includes(a.status)) {
         acoes.append(' ', botao('Cancelar', () => acao(a.id, 'cancelar',
           `Cancelar agendamento de ${a.clienteNome}? Se o sinal já foi pago, faça a devolução pelo Mercado Pago.`)));
@@ -99,6 +102,90 @@ async function carregar() {
   }
 }
 
+function whatsapp(telefone, texto) {
+  const numero = '55' + telefone.replace(/\D/g, '').replace(/^55/, '');
+  return 'https://wa.me/' + numero + (texto ? '?text=' + encodeURIComponent(texto) : '');
+}
+
+function pedirAvaliacao(a) {
+  const link = document.createElement('a');
+  link.className = 'btn sec mini';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = 'Pedir avaliação';
+  const primeiroNome = a.clienteNome.trim().split(/\s+/)[0];
+  link.href = whatsapp(a.clienteTelefone,
+    `Oi, ${primeiroNome}! Obrigado pela visita hoje. Se puder, avalie seu atendimento aqui, leva 1 minuto: ` +
+    `${location.origin}/?agendamento=${a.id}`);
+  return link;
+}
+
+async function carregarAvaliacoes() {
+  try {
+    const lista = await api('/avaliacoes');
+    $('#sem-avaliacoes').hidden = lista.length > 0;
+    $('#lista-avaliacoes').replaceChildren(...lista.map((av) => {
+      const li = document.createElement('li');
+      if (av.oculta) li.classList.add('oculta');
+      const cab = document.createElement('div');
+      cab.className = 'cab';
+      const estrelas = document.createElement('span');
+      estrelas.className = 'estrelas-fixas';
+      estrelas.textContent = '★'.repeat(av.nota) + '☆'.repeat(5 - av.nota);
+      const nome = document.createElement('b');
+      nome.textContent = av.cliente;
+      const info = document.createElement('small');
+      info.textContent = `${av.servico} com ${av.barbeiro} · ${new Date(av.atendimento).toLocaleDateString('pt-BR')}` +
+        (av.oculta ? ' · oculta do site' : '');
+      cab.append(estrelas, nome, info);
+      li.append(cab);
+      if (av.comentario) {
+        const p = document.createElement('p');
+        p.textContent = av.comentario;
+        li.append(p);
+      }
+      if (av.resposta) {
+        const r = document.createElement('p');
+        r.className = 'resposta';
+        r.textContent = 'Sua resposta: ' + av.resposta;
+        li.append(r);
+      }
+      const acoes = document.createElement('div');
+      acoes.className = 'acoes-av';
+      acoes.append(
+        botao(av.resposta ? 'Editar resposta' : 'Responder', async () => {
+          const texto = prompt('Resposta pública para esta avaliação (deixe vazio para apagar):', av.resposta || '');
+          if (texto === null) return;
+          try {
+            await api(`/avaliacoes/${av.id}/responder`, { method: 'POST', body: JSON.stringify({ texto }) });
+            carregarAvaliacoes();
+          } catch (e) { alert(e.message); }
+        }),
+        botao(av.oculta ? 'Mostrar no site' : 'Ocultar do site', async () => {
+          if (!av.oculta && !confirm('Ocultar esta avaliação do site? Use só para ofensas ou dados pessoais: ' +
+            'esconder críticas tira a credibilidade das notas.')) return;
+          try {
+            await api(`/avaliacoes/${av.id}/ocultar`, { method: 'POST', body: JSON.stringify({ oculta: !av.oculta }) });
+            carregarAvaliacoes();
+          } catch (e) { alert(e.message); }
+        }),
+      );
+      const contato = document.createElement('a');
+      contato.className = 'btn sec mini';
+      contato.href = whatsapp(av.clienteTelefone);
+      contato.target = '_blank';
+      contato.rel = 'noopener';
+      contato.textContent = 'WhatsApp do cliente';
+      acoes.append(contato);
+      li.append(acoes);
+      return li;
+    }));
+  } catch (e) {
+    $('#erro').textContent = e.message;
+    $('#erro').hidden = false;
+  }
+}
+
 function mudarDia(delta) {
   const d = $('#data').valueAsDate || new Date();
   d.setUTCDate(d.getUTCDate() + delta);
@@ -117,4 +204,5 @@ $('#anterior').addEventListener('click', () => mudarDia(-1));
 $('#proximo').addEventListener('click', () => mudarDia(1));
 $('#hoje').addEventListener('click', () => { $('#data').value = hojeLocal(); carregar(); });
 carregar();
+carregarAvaliacoes();
 setInterval(carregar, 60000);

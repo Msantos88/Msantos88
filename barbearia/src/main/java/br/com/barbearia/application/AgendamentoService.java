@@ -266,7 +266,7 @@ public class AgendamentoService {
         return tx.execute(status -> {
             Agendamento a = buscar(id);
             try {
-                a.concluir();
+                a.concluir(agora());
             } catch (IllegalStateException e) {
                 throw new RegraDeNegocioException(e.getMessage());
             }
