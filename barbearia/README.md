@@ -1,13 +1,14 @@
-# Barbearia: agendamento com sinal de 50% via PIX
+# Barbearia: agendamento com sinal via PIX para quem faltou
 
 Site responsivo (funciona como app no celular, com opção "Adicionar à tela inicial") onde o cliente:
 
 1. escolhe o **serviço** e o **barbeiro**;
 2. escolhe o **dia** e um **horário livre**;
 3. informa nome, telefone e e-mail;
-4. **paga 50% do valor via PIX** para garantir a reserva. O restante é pago na barbearia.
+4. confirma o horário na hora. Clientes marcados pela barbearia (ex.: faltaram) **pagam um sinal via PIX** para
+   garantir a reserva, e o restante é pago na barbearia. O sinal também pode valer para todos (`PERCENTUAL_SINAL`).
 
-O horário fica **segurado por 30 minutos** aguardando o PIX. Se o pagamento não chegar nesse prazo, a reserva
+Quando há sinal, o horário fica **segurado por 30 minutos** aguardando o PIX. Se o pagamento não chegar nesse prazo, a reserva
 expira e o horário volta a ficar disponível. A confirmação aparece sozinha na tela assim que o PIX é pago.
 
 A barbearia tem um painel (`/admin.html`) com a agenda do dia, os sinais recebidos, o valor a receber no
@@ -110,8 +111,8 @@ mostra a nota do Google ao lado da nota dos clientes:
 
 ## Sinal obrigatório para quem faltou
 
-`PERCENTUAL_SINAL` define o sinal padrão via PIX (padrão 50%). Com `PERCENTUAL_SINAL=0`, ninguém paga sinal: a reserva
-é confirmada na hora e o cliente paga tudo na barbearia.
+`PERCENTUAL_SINAL` define o sinal padrão via PIX. O padrão é `0`: quem não está marcado agenda sem PIX, a reserva
+é confirmada na hora e o cliente paga tudo na barbearia. Use, por exemplo, `50` para cobrar sinal de todos.
 
 No painel, o botão **Não veio** registra a falta e pergunta o percentual que esse cliente passa a pagar nas próximas
 reservas (ex.: 50% ou 100%). Também dá para marcar um cliente pelo telefone na seção **Clientes com sinal obrigatório**,
