@@ -22,7 +22,8 @@ server:
 barbearia:
   nome: ${BARBEARIA_NOME:Barbearia}
   fuso-horario: America/Sao_Paulo
-  percentual-sinal: 50              # % do valor pago antecipadamente para garantir a reserva
+  # % do valor pago via PIX para garantir a reserva. 0 = sem sinal (só clientes marcados pagam)
+  percentual-sinal: ${PERCENTUAL_SINAL:50}
   minutos-para-pagar-sinal: 30      # tempo que o horário fica segurado aguardando o PIX
   intervalo-entre-horarios-minutos: 30
   antecedencia-minima-minutos: 60

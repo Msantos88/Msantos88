@@ -6,6 +6,7 @@ import br.com.barbearia.application.ReputacaoGoogle;
 import br.com.barbearia.domain.Agendamento;
 import br.com.barbearia.domain.Avaliacao;
 import br.com.barbearia.domain.Barbeiro;
+import br.com.barbearia.domain.ClienteMarcado;
 import br.com.barbearia.domain.Servico;
 import br.com.barbearia.domain.StatusAgendamento;
 import jakarta.validation.constraints.Email;
@@ -52,14 +53,14 @@ final class Dtos {
     record AgendamentoDto(UUID id, StatusAgendamento status, String servico, String barbeiro,
                           LocalDateTime inicio, LocalDateTime fim, String clienteNome,
                           BigDecimal valorTotal, BigDecimal valorSinal, BigDecimal valorRestante,
-                          java.time.OffsetDateTime pagarAte, PixDto pix) {
+                          int percentualSinal, java.time.OffsetDateTime pagarAte, PixDto pix) {
         static AgendamentoDto de(Agendamento a, java.time.ZoneId fuso) {
             PixDto pix = a.getStatus() == StatusAgendamento.AGUARDANDO_PAGAMENTO
                     ? new PixDto(a.getPixCopiaECola(), a.getPixQrCodeBase64(), a.getPixUrl())
                     : null;
             return new AgendamentoDto(a.getId(), a.getStatus(), a.getServico().getNome(), a.getBarbeiro().getNome(),
                     a.getInicio(), a.getFim(), a.getClienteNome(), a.getValorTotal(), a.getValorSinal(),
-                    a.getValorRestante(), a.getExpiraEm().atZone(fuso).toOffsetDateTime(), pix);
+                    a.getValorRestante(), a.getPercentualSinal(), a.getExpiraEm().atZone(fuso).toOffsetDateTime(), pix);
         }
     }
 
@@ -67,12 +68,12 @@ final class Dtos {
                                LocalDateTime inicio, LocalDateTime fim, String clienteNome,
                                String clienteTelefone, String clienteEmail, BigDecimal valorTotal,
                                BigDecimal valorSinal, BigDecimal valorRestante, String pagamentoId,
-                               LocalDateTime pagoEm) {
-        static AgendamentoAdminDto de(Agendamento a) {
+                               LocalDateTime pagoEm, int percentualExigidoDoCliente) {
+        static AgendamentoAdminDto de(Agendamento a, int percentualExigidoDoCliente) {
             return new AgendamentoAdminDto(a.getId(), a.getStatus(), a.getServico().getNome(),
                     a.getBarbeiro().getNome(), a.getInicio(), a.getFim(), a.getClienteNome(),
                     a.getClienteTelefone(), a.getClienteEmail(), a.getValorTotal(), a.getValorSinal(),
-                    a.getValorRestante(), a.getPagamentoId(), a.getPagoEm());
+                    a.getValorRestante(), a.getPagamentoId(), a.getPagoEm(), percentualExigidoDoCliente);
         }
     }
 
@@ -134,6 +135,27 @@ final class Dtos {
     }
 
     record OcultarRequest(boolean oculta) {
+    }
+
+    // ---------------------------------------------------------------- clientes com sinal obrigatório
+
+    /** Falta registrada; com {@code percentualSinal} preenchido, o cliente passa a pagar esse sinal. */
+    record FaltaRequest(@Min(1) @Max(100) Integer percentualSinal, @Size(max = 255) String motivo) {
+    }
+
+    record MarcarClienteRequest(@NotBlank @Size(max = 100) String nome,
+                                @NotBlank @Pattern(regexp = "^[0-9()+\\-\\s]{10,20}$", message = "telefone inválido") String telefone,
+                                @Email @Size(max = 150) String email,
+                                @Min(1) @Max(100) int percentualSinal,
+                                @Size(max = 255) String motivo) {
+    }
+
+    record ClienteMarcadoDto(Long id, String nome, String telefone, String email, int percentualSinal,
+                             String motivo, LocalDateTime criadoEm) {
+        static ClienteMarcadoDto de(ClienteMarcado c) {
+            return new ClienteMarcadoDto(c.getId(), c.getNome(), c.getTelefone(), c.getEmail(),
+                    c.getPercentualSinal(), c.getMotivo(), c.getCriadoEm());
+        }
     }
 
     private static String vazioParaNulo(String s) {

@@ -5,7 +5,7 @@ const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', curren
 const hora = (iso) => iso.slice(11, 16);
 const ROTULOS = {
   AGUARDANDO_PAGAMENTO: 'Aguardando sinal', CONFIRMADO: 'Confirmado', CONCLUIDO: 'Concluído',
-  EXPIRADO: 'Expirado', CANCELADO: 'Cancelado', REEMBOLSO_PENDENTE: 'Devolver sinal',
+  EXPIRADO: 'Expirado', CANCELADO: 'Cancelado', REEMBOLSO_PENDENTE: 'Devolver sinal', NAO_COMPARECEU: 'Não veio',
 };
 
 function csrf() {
@@ -69,9 +69,16 @@ async function carregar() {
       tel.rel = 'noopener';
       tel.textContent = a.clienteTelefone;
       contato.append(tel);
+      if (a.percentualExigidoDoCliente > 0) {
+        const marca = document.createElement('span');
+        marca.className = 'selo NAO_COMPARECEU';
+        marca.textContent = `Sinal ${a.percentualExigidoDoCliente}%`;
+        contato.append(' ', marca);
+      }
       const acoes = document.createElement('div');
       if (a.status === 'CONFIRMADO') {
         acoes.append(botao('Concluir', () => acao(a.id, 'concluir', `Marcar atendimento de ${a.clienteNome} como concluído?`)));
+        acoes.append(' ', botao('Não veio', () => registrarFalta(a)));
       }
       if (a.status === 'CONCLUIDO') {
         acoes.append(pedirAvaliacao(a));
@@ -101,6 +108,75 @@ async function carregar() {
     erro.hidden = false;
   }
 }
+
+async function registrarFalta(a) {
+  const resposta = prompt(`Registrar que ${a.clienteNome} não compareceu.\n\n` +
+    'Para exigir sinal nas próximas reservas deste cliente, informe o percentual (ex.: 50 ou 100). ' +
+    'Deixe vazio para só registrar a falta.', a.percentualExigidoDoCliente || '50');
+  if (resposta === null) return;
+  const texto = resposta.trim();
+  const percentual = texto === '' ? null : Number(texto);
+  if (percentual !== null && !(Number.isInteger(percentual) && percentual >= 1 && percentual <= 100)) {
+    alert('Informe um percentual de 1 a 100, ou deixe vazio.');
+    return;
+  }
+  try {
+    await api(`/agendamentos/${a.id}/falta`, { method: 'POST', body: JSON.stringify({ percentualSinal: percentual }) });
+    carregar();
+    carregarMarcados();
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+async function carregarMarcados() {
+  try {
+    const lista = await api('/clientes-marcados');
+    $('#sem-marcados').hidden = lista.length > 0;
+    $('#lista-marcados').replaceChildren(...lista.map((c) => {
+      const li = document.createElement('li');
+      const cab = document.createElement('div');
+      cab.className = 'cab';
+      const nome = document.createElement('b');
+      nome.textContent = c.nome;
+      const selo = document.createElement('span');
+      selo.className = 'selo NAO_COMPARECEU';
+      selo.textContent = `Sinal ${c.percentualSinal}%`;
+      const info = document.createElement('small');
+      info.textContent = [c.telefone, c.motivo].filter(Boolean).join(' · ');
+      cab.append(nome, selo, info);
+      const acoes = document.createElement('div');
+      acoes.className = 'acoes-av';
+      acoes.append(botao('Remover marcação', async () => {
+        if (!confirm(`${c.nome} volta a agendar sem sinal obrigatório?`)) return;
+        try {
+          await api(`/clientes-marcados/${c.id}/remover`, { method: 'POST' });
+          carregarMarcados();
+          carregar();
+        } catch (e) { alert(e.message); }
+      }));
+      li.append(cab, acoes);
+      return li;
+    }));
+  } catch (e) {
+    $('#erro').textContent = e.message;
+    $('#erro').hidden = false;
+  }
+}
+
+$('#form-marcar').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const dados = Object.fromEntries(new FormData(ev.target));
+  dados.percentualSinal = Number(dados.percentualSinal);
+  try {
+    await api('/clientes-marcados', { method: 'POST', body: JSON.stringify(dados) });
+    ev.target.reset();
+    carregarMarcados();
+    carregar();
+  } catch (e) {
+    alert(e.message);
+  }
+});
 
 function whatsapp(telefone, texto) {
   const numero = '55' + telefone.replace(/\D/g, '').replace(/^55/, '');
@@ -205,4 +281,5 @@ $('#proximo').addEventListener('click', () => mudarDia(1));
 $('#hoje').addEventListener('click', () => { $('#data').value = hojeLocal(); carregar(); });
 carregar();
 carregarAvaliacoes();
+carregarMarcados();
 setInterval(carregar, 60000);

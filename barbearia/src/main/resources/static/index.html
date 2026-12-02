@@ -11,7 +11,8 @@
 <body>
 <header class="topo">
   <div class="marca"><span class="poste" aria-hidden="true"></span><h1 id="nome-barbearia">Barbearia</h1></div>
-  <p class="sub">Agende seu horário. Garanta com <strong id="pct-sinal">50%</strong> de sinal via PIX.</p>
+  <p class="sub" id="sub-sinal">Agende seu horário. Garanta com <strong id="pct-sinal">50%</strong> de sinal via PIX.</p>
+  <p class="sub" id="sub-sem-sinal" hidden>Agende seu horário em poucos cliques.</p>
   <a href="#avaliacoes" id="reputacao-topo" class="reputacao-topo" hidden></a>
 </header>
 
@@ -54,7 +55,9 @@
       <label>Nome<input name="clienteNome" required maxlength="100" autocomplete="name"></label>
       <label>WhatsApp / Telefone<input name="clienteTelefone" required inputmode="tel" placeholder="(11) 91234-5678" autocomplete="tel"></label>
       <label>E-mail<input name="clienteEmail" type="email" required maxlength="150" autocomplete="email"></label>
-      <p class="aviso">Você vai pagar agora <strong id="valor-sinal-form"></strong> de sinal via PIX.
+      <p class="aviso" id="aviso-sem-sinal" hidden>Você paga o serviço na barbearia, não é preciso pagar nada agora.
+        Clientes com falta anterior podem precisar pagar um sinal via PIX para garantir o horário.</p>
+      <p class="aviso" id="aviso-sinal">Você vai pagar agora <strong id="valor-sinal-form"></strong> de sinal via PIX.
         O restante (<span id="valor-restante-form"></span>) é pago na barbearia.
         O horário fica reservado por <span id="minutos-pagar"></span> minutos aguardando o pagamento.</p>
       <div class="acoes">
@@ -68,6 +71,7 @@
   <section id="etapa-4" class="etapa" hidden>
     <div id="pagamento-pendente" hidden>
       <h2>Pague o sinal com PIX</h2>
+      <p class="aviso" id="aviso-sinal-cliente" hidden></p>
       <div class="resumo" id="resumo-pagamento"></div>
       <div class="pix">
         <img id="pix-qr" alt="QR Code PIX" hidden>

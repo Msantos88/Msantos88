@@ -37,19 +37,21 @@ public class AgendamentoService {
     private final ServicoRepository servicos;
     private final GatewayPagamento gateway;
     private final BarbeariaProperties props;
-    private final PoliticaDeSinal politicaDeSinal;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final ClienteMarcadoService clientesMarcados;
 
     public AgendamentoService(AgendamentoRepository agendamentos, BarbeiroRepository barbeiros,
                               ServicoRepository servicos, GatewayPagamento gateway,
-                              BarbeariaProperties props, Clock clock, TransactionTemplate tx) {
+                              BarbeariaProperties props, Clock clock, TransactionTemplate tx,
+                              ClienteMarcadoService clientesMarcados) {
+        this.clientesMarcados = clientesMarcados;
         this.agendamentos = agendamentos;
         this.barbeiros = barbeiros;
         this.servicos = servicos;
         this.gateway = gateway;
         this.props = props;
-        this.politicaDeSinal = new PoliticaDeSinal(props.percentualSinal());
+        new PoliticaDeSinal(props.percentualSinal()); // valida a configuração ao iniciar
         this.clock = clock;
         this.tx = tx;
     }
@@ -96,13 +98,16 @@ public class AgendamentoService {
      */
     public Agendamento reservar(NovoAgendamento cmd) {
         Agendamento reservado = tx.execute(status -> reservarHorario(cmd));
+        if (reservado.getStatus() == StatusAgendamento.CONFIRMADO) {
+            return reservado; // sem sinal: nada a cobrar
+        }
 
         CobrancaPix cobranca;
         try {
             cobranca = gateway.criarCobrancaPix(new NovaCobranca(
                     reservado.getId().toString(),
                     reservado.getValorSinal(),
-                    "Sinal " + props.percentualSinal() + "% - " + reservado.getServico().getNome()
+                    "Sinal " + reservado.getPercentualSinal() + "% - " + reservado.getServico().getNome()
                             + " em " + reservado.getInicio().toLocalDate(),
                     reservado.getClienteNome(),
                     reservado.getClienteEmail(),
@@ -148,10 +153,15 @@ public class AgendamentoService {
             throw new RegraDeNegocioException("Este horário acabou de ser reservado. Escolha outro horário.");
         }
 
+        // Sinal padrão da barbearia, ou o percentual exigido deste cliente (ex.: já faltou), o que for maior.
+        int percentual = Math.max(props.percentualSinal(), clientesMarcados.percentualExigido(telefone, email));
         LocalDateTime expiraEm = agora.plusMinutes(props.minutosParaPagarSinal());
         Agendamento agendamento = new Agendamento(servico, barbeiro, cmd.clienteNome().trim(),
                 telefone, email, inicio,
-                politicaDeSinal.calcularSinal(servico.getPreco()), agora, expiraEm);
+                new PoliticaDeSinal(percentual).calcularSinal(servico.getPreco()), agora, expiraEm);
+        if (agendamento.getValorSinal().signum() == 0) {
+            agendamento.confirmarSemSinal();
+        }
         return agendamentos.save(agendamento);
     }
 
@@ -255,6 +265,18 @@ public class AgendamentoService {
             Agendamento a = buscar(id);
             try {
                 a.cancelar();
+            } catch (IllegalStateException e) {
+                throw new RegraDeNegocioException(e.getMessage());
+            }
+            return agendamentos.save(a);
+        });
+    }
+
+    public Agendamento registrarFalta(UUID id) {
+        return tx.execute(status -> {
+            Agendamento a = buscar(id);
+            try {
+                a.registrarFalta();
             } catch (IllegalStateException e) {
                 throw new RegraDeNegocioException(e.getMessage());
             }

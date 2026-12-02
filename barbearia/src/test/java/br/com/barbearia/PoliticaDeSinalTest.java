@@ -25,7 +25,14 @@ class PoliticaDeSinalTest {
 
     @Test
     void rejeitaPercentualInvalido() {
-        assertThatThrownBy(() -> new PoliticaDeSinal(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new PoliticaDeSinal(-1)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new PoliticaDeSinal(101)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void zeroPorCentoNaoExigeSinal() {
+        PoliticaDeSinal semSinal = new PoliticaDeSinal(0);
+        assertThat(semSinal.exigeSinal()).isFalse();
+        assertThat(semSinal.calcularSinal(new BigDecimal("50.00"))).isEqualByComparingTo("0");
     }
 }

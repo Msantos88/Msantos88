@@ -155,12 +155,18 @@ function prepararEtapa3() {
     ['Barbeiro', estado.barbeiro.nome],
     ['Quando', formatarDataHora(inicio)],
     ['Valor total', brl(estado.servico.preco)],
-    [`Sinal (${estado.info.percentualSinal}%)`, brl(estado.servico.sinal), true],
+    ...(semSinal() ? [] : [[`Sinal (${estado.info.percentualSinal}%)`, brl(estado.servico.sinal), true]]),
   ]));
+  $('#aviso-sem-sinal').hidden = !semSinal();
+  $('#aviso-sinal').hidden = semSinal();
+  $('#btn-reservar').textContent = textoBotaoReservar();
   $('#valor-sinal-form').textContent = brl(estado.servico.sinal);
   $('#valor-restante-form').textContent = brl(estado.servico.preco - estado.servico.sinal);
   $('#minutos-pagar').textContent = estado.info.minutosParaPagarSinal;
 }
+
+const semSinal = () => estado.info.percentualSinal === 0;
+const textoBotaoReservar = () => (semSinal() ? 'Confirmar agendamento' : 'Reservar e pagar sinal');
 
 async function reservar(ev) {
   ev.preventDefault();
@@ -169,7 +175,7 @@ async function reservar(ev) {
   const dados = Object.fromEntries(new FormData(form));
   const botao = $('#btn-reservar');
   botao.disabled = true;
-  botao.textContent = 'Gerando PIX…';
+  botao.textContent = semSinal() ? 'Reservando…' : 'Gerando PIX…';
   try {
     const ag = await api('/agendamentos', {
       method: 'POST',
@@ -186,7 +192,7 @@ async function reservar(ev) {
     mostrarErro(e.message);
   } finally {
     botao.disabled = false;
-    botao.textContent = 'Reservar e pagar sinal';
+    botao.textContent = textoBotaoReservar();
   }
 }
 
@@ -197,7 +203,7 @@ function exibirAgendamento(ag) {
   irPara(4);
   $('#pagamento-pendente').hidden = ag.status !== 'AGUARDANDO_PAGAMENTO';
   $('#pagamento-ok').hidden = !['CONFIRMADO', 'CONCLUIDO'].includes(ag.status);
-  $('#pagamento-falhou').hidden = !['EXPIRADO', 'CANCELADO', 'REEMBOLSO_PENDENTE'].includes(ag.status);
+  $('#pagamento-falhou').hidden = !['EXPIRADO', 'CANCELADO', 'REEMBOLSO_PENDENTE', 'NAO_COMPARECEU'].includes(ag.status);
 
   const linhas = [
     ['Serviço', ag.servico],
@@ -207,7 +213,13 @@ function exibirAgendamento(ag) {
   ];
 
   if (ag.status === 'AGUARDANDO_PAGAMENTO') {
-    $('#resumo-pagamento').replaceChildren(resumo([...linhas, ['Sinal a pagar agora', brl(ag.valorSinal), true]]));
+    $('#resumo-pagamento').replaceChildren(resumo([...linhas,
+      [`Sinal a pagar agora (${ag.percentualSinal}%)`, brl(ag.valorSinal), true]]));
+    const exigidoDoCliente = ag.percentualSinal > estado.info.percentualSinal;
+    $('#aviso-sinal-cliente').hidden = !exigidoDoCliente;
+    $('#aviso-sinal-cliente').textContent = exigidoDoCliente
+      ? `Por causa de uma falta anterior, a barbearia pede sinal de ${ag.percentualSinal}% para garantir este horário.`
+      : '';
     const pix = ag.pix || {};
     $('#pix-codigo').value = pix.copiaECola || '';
     $('#pix-qr').hidden = !pix.qrCodeBase64;
@@ -225,7 +237,7 @@ function exibirAgendamento(ag) {
   if (['CONFIRMADO', 'CONCLUIDO'].includes(ag.status)) {
     $('#resumo-ok').replaceChildren(resumo([
       ...linhas,
-      ['Sinal pago', brl(ag.valorSinal)],
+      ...(Number(ag.valorSinal) > 0 ? [['Sinal pago', brl(ag.valorSinal)]] : []),
       ['Pagar na barbearia', brl(ag.valorRestante), true],
     ]));
     $('#link-agendamento').value = location.href;
@@ -238,6 +250,10 @@ function exibirAgendamento(ag) {
   if (ag.status === 'CANCELADO') {
     $('#falha-titulo').textContent = 'Agendamento cancelado';
     $('#falha-texto').textContent = 'Este agendamento foi cancelado. Em caso de dúvida, fale com a barbearia.';
+  }
+  if (ag.status === 'NAO_COMPARECEU') {
+    $('#falha-titulo').textContent = 'Você não compareceu';
+    $('#falha-texto').textContent = 'A barbearia registrou falta neste horário. Em caso de dúvida, fale com a barbearia.';
   }
   if (ag.status === 'REEMBOLSO_PENDENTE') {
     $('#falha-titulo').textContent = 'Pagamento recebido após o prazo';
@@ -443,6 +459,8 @@ async function iniciar() {
     document.title = `Agendamento | ${estado.info.nome}`;
     $('#nome-barbearia').textContent = estado.info.nome;
     $('#pct-sinal').textContent = estado.info.percentualSinal + '%';
+    $('#sub-sinal').hidden = semSinal();
+    $('#sub-sem-sinal').hidden = !semSinal();
 
     $('#ir-2').addEventListener('click', () => { montarDias(); $('#lista-horarios').replaceChildren(el('p', { class: 'vazio' }, 'Selecione um dia.')); irPara(2); });
     $('#ir-3').addEventListener('click', () => { prepararEtapa3(); irPara(3); });

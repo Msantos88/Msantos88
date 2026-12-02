@@ -105,10 +105,31 @@ public class Agendamento {
     }
 
     public void cancelar() {
-        if (status == StatusAgendamento.CONCLUIDO) {
+        if (status == StatusAgendamento.CONCLUIDO || status == StatusAgendamento.NAO_COMPARECEU) {
             throw new IllegalStateException("Agendamento já concluído não pode ser cancelado");
         }
         this.status = StatusAgendamento.CANCELADO;
+    }
+
+    /** Reserva sem sinal (cliente não marcado e sinal padrão 0%): horário garantido na hora. */
+    public void confirmarSemSinal() {
+        if (valorSinal.signum() != 0 || status != StatusAgendamento.AGUARDANDO_PAGAMENTO) {
+            throw new IllegalStateException("Só reservas sem sinal são confirmadas sem pagamento");
+        }
+        this.status = StatusAgendamento.CONFIRMADO;
+    }
+
+    public void registrarFalta() {
+        if (status != StatusAgendamento.CONFIRMADO) {
+            throw new IllegalStateException("Só é possível registrar falta em agendamentos confirmados");
+        }
+        this.status = StatusAgendamento.NAO_COMPARECEU;
+    }
+
+    public int getPercentualSinal() {
+        return valorTotal.signum() == 0 ? 0
+                : valorSinal.multiply(java.math.BigDecimal.valueOf(100))
+                    .divide(valorTotal, 0, java.math.RoundingMode.HALF_UP).intValue();
     }
 
     public void concluir(LocalDateTime agora) {

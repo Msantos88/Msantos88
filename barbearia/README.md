@@ -108,6 +108,20 @@ mostra a nota do Google ao lado da nota dos clientes:
 |---|---|---|
 | ![](docs/7-avaliacoes.png) | ![](docs/8-avaliar.png) | ![](docs/9-admin-avaliacoes.png) |
 
+## Sinal obrigatório para quem faltou
+
+`PERCENTUAL_SINAL` define o sinal padrão via PIX (padrão 50%). Com `PERCENTUAL_SINAL=0`, ninguém paga sinal: a reserva
+é confirmada na hora e o cliente paga tudo na barbearia.
+
+No painel, o botão **Não veio** registra a falta e pergunta o percentual que esse cliente passa a pagar nas próximas
+reservas (ex.: 50% ou 100%). Também dá para marcar um cliente pelo telefone na seção **Clientes com sinal obrigatório**,
+e remover a marcação depois. O cliente é reconhecido pelo telefone (com ou sem 55 e formatação) ou pelo e-mail.
+Vale sempre o maior entre o sinal padrão e o do cliente, e a tela do PIX explica ao cliente o motivo.
+
+| Cliente marcado | Painel |
+|---|---|
+| ![](docs/10-sinal-cliente-marcado.png) | ![](docs/11-admin-clientes-marcados.png) |
+
 ## Como o pagamento é garantido
 
 - **Sem horário duplicado:** a reserva trava o barbeiro no banco (`SELECT ... FOR UPDATE`) antes de verificar
